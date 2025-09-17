@@ -1,0 +1,25 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+venv*/
+.env
+.env.local
+.env*/
+
+# Runtime logs
+logs/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+model_cache/
+web_models/
+expanded_weather_data.csv
+

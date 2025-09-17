@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: public
+    tables:
+      - name: yerevan_weather_expanded
+
+models:
+  - name: features_yerevan_weather
+    description: "Feature-engineered weather data for Prophet & LSTM"
+    columns:
+      - name: time
+        tests:
+          - not_null
+          - unique

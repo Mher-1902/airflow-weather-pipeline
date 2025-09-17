@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>HybridBoost Weather Desk</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #050817;
+      --bg-grad: linear-gradient(160deg,#020617 0%,#0f172a 45%,#111827 100%);
+      --card: rgba(15,23,42,.78);
+      --border: rgba(148,163,184,.15);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #22d3ee;
+      --shadow: rgba(15,23,42,.45);
+      --good: #34d399;
+      --warn: #facc15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 36px 16px 64px;
+    }
+    a { color: var(--accent); }
+    .shell {
+      width: min(1040px, 100%);
+    }
+    .glass {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      box-shadow: 0 25px 60px var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: clamp(2rem, 3.4vw, 2.6rem);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 640px;
+      line-height: 1.6;
+    }
+    form {
+      margin-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    input[type="date"] {
+      padding: 11px 14px;
+      background: rgba(15,23,42,.65);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.95rem;
+      min-width: 200px;
+    }
+    button {
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #020617;
+      background: linear-gradient(135deg,var(--accent),var(--accent-strong));
+      box-shadow: 0 10px 25px rgba(34,211,238,.35);
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    button:hover { transform: translateY(-1px); box-shadow: 0 16px 28px rgba(34,211,238,.42); }
+    button:active { transform: translateY(1px); }
+    .status { margin-top: 18px; color: var(--muted); font-size: 0.95rem; min-height: 1.2rem; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(56,189,248,.18);
+      color: var(--accent-strong);
+    }
+    .pill.error { background: rgba(248,113,113,.2); color: #fca5a5; }
+
+    #summary { display: none; margin-top: 32px; }
+    #summary .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 16px; }
+    .metric-card {
+      background: rgba(15,23,42,.55);
+      border: 1px solid rgba(148,163,184,.12);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .metric-card span.label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: .08em; }
+    .metric-card span.value { font-size: 1.6rem; font-weight: 600; }
+    .metric-card small { color: var(--muted); font-size: 0.78rem; }
+
+    #results { margin-top: 36px; display: none; gap: 18px; }
+    .day-card {
+      background: rgba(15,23,42,.62);
+      border: 1px solid rgba(148,163,184,.12);
+      border-radius: 18px;
+      padding: 20px 22px 18px;
+      display: grid;
+      gap: 14px;
+      box-shadow: 0 14px 36px rgba(8,12,24,.42);
+    }
+    .day-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .day-header h2 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+    .day-header span { color: var(--muted); font-size: 0.9rem; }
+    .temp-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 12px; }
+    .temp-chip {
+      background: rgba(15,23,42,.78);
+      border: 1px solid rgba(148,163,184,.12);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 6px;
+    }
+    .temp-chip strong { font-size: 1.35rem; }
+    .temp-chip span { font-size: 0.82rem; color: var(--muted); }
+    .baselines { display: flex; flex-wrap: wrap; gap: 8px 14px; color: var(--muted); font-size: 0.8rem; }
+    .baselines span { display: flex; align-items: center; gap: 6px; }
+    .tag { padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 0.75rem; }
+    .tag.hybrid { background: rgba(52,211,153,.18); color: var(--good); }
+    .tag.prophet { background: rgba(94,234,212,.16); color: #5eead4; }
+    .tag.lstm { background: rgba(129,140,248,.18); color: #a5b4fc; }
+    .tag.blend { background: rgba(250,204,21,.18); color: var(--warn); }
+
+    footer { margin-top: 40px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+
+    @media (max-width: 900px) {
+      body { padding: 28px 14px 48px; }
+      .glass { padding: 26px; }
+    }
+
+    @media (max-width: 680px) {
+      body { padding: 24px 12px 42px; }
+      .glass { padding: 24px 20px; border-radius: 20px; }
+      form { flex-direction: column; align-items: stretch; }
+      input[type="date"], button { width: 100%; }
+      .day-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+      .temp-row { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 460px) {
+      body { padding: 20px 10px 36px; }
+      header h1 { font-size: clamp(1.7rem, 7.5vw, 2.1rem); }
+      header p { font-size: 0.92rem; }
+      .glass { padding: 20px 18px; }
+      input[type="date"], button { font-size: 0.9rem; padding: 10px 14px; }
+      .metric-card span.value { font-size: 1.4rem; }
+      .metric-card { padding: 16px; }
+      footer { margin-top: 32px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="glass">
+      <header>
+        <h1>HybridBoost Forecast Console</h1>
+        <p>Predict any five-day window using a stacked learner that fuses Prophet seasonality and LSTM dynamics with gradient boosting. Pick the first day, press <em>Forecast</em>, and compare baselines instantly.</p>
+      </header>
+      <form id="forecast-form">
+        <input id="date" type="date" required />
+        <button type="submit">Forecast</button>
+      </form>
+      <div id="status" class="status"></div>
+
+      <section id="summary">
+        <div class="cards"></div>
+      </section>
+
+      <section id="results" class="grid"></section>
+
+      <footer>HybridBoost · Prophet × LSTM × Gradient Boosting • Yerevan Weather Intelligence</footer>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('forecast-form');
+    const statusEl = document.getElementById('status');
+    const summaryEl = document.getElementById('summary');
+    const summaryCards = summaryEl.querySelector('.cards');
+    const resultsEl = document.getElementById('results');
+
+    function toNiceDate(str) {
+      const dt = new Date(str + 'T00:00:00');
+      return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function buildSummary(rows) {
+      const first = rows[0];
+      const last = rows[rows.length - 1];
+      summaryCards.innerHTML = '';
+
+      const makeCard = (title, value, extra) => {
+        const card = document.createElement('div');
+        card.className = 'metric-card';
+        card.innerHTML = `<span class="label">${title}</span><span class="value">${value}</span><small>${extra}</small>`;
+        summaryCards.appendChild(card);
+      };
+
+      makeCard('Window', `${toNiceDate(first.date)} → ${toNiceDate(last.date)}`, `${rows.length} day horizon`);
+      makeCard('Max forecast', `${first.hybrid.max.toFixed(1)}°C`, `HybridBoost • day 1`);
+      makeCard('Min forecast', `${first.hybrid.min.toFixed(1)}°C`, `HybridBoost • day 1`);
+      makeCard('Avg trend', `${((rows[rows.length - 1].hybrid.avg - first.hybrid.avg)).toFixed(1)}°C`, 'Δ across window');
+    }
+
+    function buildResults(rows) {
+      resultsEl.innerHTML = '';
+      rows.forEach((row) => {
+        const card = document.createElement('section');
+        card.className = 'day-card';
+        card.innerHTML = `
+          <div class="day-header">
+            <h2>${toNiceDate(row.date)}</h2>
+            <span><span class="tag hybrid">Hybrid</span> lead forecast</span>
+          </div>
+          <div class="temp-row">
+            <div class="temp-chip">
+              <span class="tag hybrid">Max</span>
+              <strong>${row.hybrid.max.toFixed(1)}°C</strong>
+              <span>Prophet ${row.prophet.max.toFixed(1)} · LSTM ${row.lstm.max.toFixed(1)} · Blend ${row.blend.max.toFixed(1)}</span>
+            </div>
+            <div class="temp-chip">
+              <span class="tag hybrid">Min</span>
+              <strong>${row.hybrid.min.toFixed(1)}°C</strong>
+              <span>Prophet ${row.prophet.min.toFixed(1)} · LSTM ${row.lstm.min.toFixed(1)} · Blend ${row.blend.min.toFixed(1)}</span>
+            </div>
+            <div class="temp-chip">
+              <span class="tag hybrid">Avg</span>
+              <strong>${row.hybrid.avg.toFixed(1)}°C</strong>
+              <span>Prophet ${row.prophet.avg.toFixed(1)} · LSTM ${row.lstm.avg.toFixed(1)} · Blend ${row.blend.avg.toFixed(1)}</span>
+            </div>
+          </div>
+        `;
+        resultsEl.appendChild(card);
+      });
+    }
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const date = document.getElementById('date').value;
+      if (!date) return;
+      statusEl.innerHTML = '<span class="pill">Computing forecast…</span>';
+      summaryEl.style.display = 'none';
+      resultsEl.style.display = 'none';
+      try {
+        const res = await fetch('/forecast', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' },
+          body: new URLSearchParams({ date })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Forecast failed');
+        if (!Array.isArray(data.rows) || !data.rows.length) throw new Error('No rows returned');
+        buildSummary(data.rows);
+        buildResults(data.rows);
+        summaryEl.style.display = 'block';
+        resultsEl.style.display = 'grid';
+        statusEl.innerHTML = `<span class="pill">Ready · trained ${new Date(data.meta.trained_at).toLocaleString()}</span>`;
+      } catch (err) {
+        console.error(err);
+        statusEl.innerHTML = `<span class="pill error">${err.message || err}</span>`;
+      }
+    });
+  </script>
+</body>
+</html>

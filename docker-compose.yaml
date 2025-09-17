@@ -1,0 +1,132 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile.airflow
+  env_file:
+    - .env
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow_db
+    AIRFLOW__CORE__FERNET_KEY: ''
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
+    PYTHONPATH: /opt/airflow/dags:/opt/airflow:/opt/airflow/api-request
+    ANALYTICS_DB_URL: ${ANALYTICS_DB_URL:?Set ANALYTICS_DB_URL in .env}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./plugins:/opt/airflow/plugins
+    - ./api-request:/opt/airflow/api-request
+    - ./dbt:/opt/airflow/dbt
+    - ~/.dbt:/home/airflow/.dbt
+  depends_on:
+    - postgres
+
+services:
+  # ---------- Postgres (shared) ----------
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------- Airflow ----------
+  airflow-init:
+    <<: *airflow-common
+    command: >
+      bash -c "airflow db migrate &&
+               airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com"
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"
+    restart: always
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: always
+
+  # ---------- dbt ----------
+  dbt:
+    container_name: dbt_container
+    image: ghcr.io/dbt-labs/dbt-postgres:1.9.latest
+    working_dir: /opt/airflow/dbt/my_project
+    env_file:
+      - .env
+    volumes:
+      - ./dbt:/opt/airflow/dbt
+      - ~/.dbt:/root/.dbt
+    depends_on:
+      - postgres
+    command: debug
+
+  # ---------- Superset ----------
+  superset:
+    image: apache/superset:3.1.0
+    command: ["/app/docker/docker-bootstrap.sh", "app"]
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+    user: "root"
+    environment:
+      SUPERSET_SECRET_KEY: "supersecretkey"
+      SUPERSET__SQLALCHEMY_DATABASE_URI: "postgresql+psycopg2://airflow:airflow@postgres:5432/superset_db"
+      SUPERSET__SQLALCHEMY_EXAMPLES_URI: "duckdb:////app/data/examples.duckdb"
+    volumes:
+      - ./docker:/app/docker
+      - ./docker/superset_config.py:/app/pythonpath/superset_config.py
+      - superset_home:/app/superset_home
+
+  superset-init:
+    image: apache/superset:3.1.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: >
+      bash -c "superset db upgrade &&
+               superset fab create-admin --username admin --firstname Admin --lastname User --email admin@example.com --password admin &&
+               superset init"
+    environment:
+      SUPERSET_SECRET_KEY: "supersecretkey"
+      SUPERSET__SQLALCHEMY_DATABASE_URI: "postgresql+psycopg2://airflow:airflow@postgres:5432/superset_db"
+      SUPERSET__SQLALCHEMY_EXAMPLES_URI: "duckdb:////app/data/examples.duckdb"
+    volumes:
+      - ./docker:/app/docker
+      - ./docker/superset_config.py:/app/pythonpath/superset_config.py
+      - superset_home:/app/superset_home
+    restart: "no"
+
+  # ---------- Redis ----------
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    volumes:
+      - redis:/data
+
+# ---------- Volumes ----------
+volumes:
+  postgres_data:
+  superset_home:
+  redis:
